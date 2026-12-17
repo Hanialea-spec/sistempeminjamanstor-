@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>e-Stor Alat Tulis &mdash; Sistem Peminjaman &amp; Pengurusan Inventori</title>
+  <meta
+    name="description"
+    content="Sistem peminjaman peralatan dan alat tulis stor dengan tiga tahap paparan: Peminjam, Pelulus Peminjaman, dan Penjaga Stor."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-role="peminjam">
+  <!-- Top Role & Navigation Bar -->
+  <header class="topbar" id="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="36" height="36" rx="10" fill="currentColor" />
+            <path d="M10 12.5C10 11.1193 11.1193 10 12.5 10H23.5C24.8807 10 26 11.1193 26 12.5V15H10V12.5Z" fill="#FFFFFF" fill-opacity="0.95" />
+            <path d="M10 17H26V23.5C26 24.8807 24.8807 26 23.5 26H12.5C11.1193 26 10 24.8807 10 23.5V17Z" fill="#FFFFFF" fill-opacity="0.72" />
+            <rect x="15" y="19.5" width="6" height="2" rx="1" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="brand-title">
+          <strong>e-Stor Alat Tulis</strong>
+          <small>Sistem Peminjaman Peralatan &amp; Kawalan Inventori</small>
+        </div>
+      </div>
+
+      <!-- 3-Tier Role Switcher -->
+      <nav class="role-switcher" aria-label="Tukar Tahap Pengguna">
+        <button type="button" class="role-tab active" data-switch-role="peminjam" id="roleTabPeminjam">
+          <span class="role-dot role-dot-peminjam"></span>
+          <span>Peminjam</span>
+        </button>
+        <button type="button" class="role-tab" data-switch-role="pelulus" id="roleTabPelulus">
+          <span class="role-dot role-dot-pelulus"></span>
+          <span>Pelulus</span>
+          <span class="role-badge" id="badgePendingPelulus" hidden>0</span>
+        </button>
+        <button type="button" class="role-tab" data-switch-role="penjaga" id="roleTabPenjaga">
+          <span class="role-dot role-dot-penjaga"></span>
+          <span>Penjaga Stor</span>
+          <span class="role-badge role-badge-amber" id="badgePendingStor" hidden>0</span>
+        </button>
+      </nav>
+
+      <!-- Active User Pill & Actions -->
+      <div class="topbar-actions">
+        <div class="user-pill" id="activeUserPill">
+          <span class="user-avatar" id="userAvatar">AF</span>
+          <div class="user-meta">
+            <strong id="userName">Aina Farhana</strong>
+            <small id="userRoleLabel">Peminjam &bull; Unit Pentadbiran</small>
+          </div>
+          <button type="button" class="btn-icon-subtle" id="switchProfileBtn" title="Tukar profil pengguna">
+            Tukar
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Role Context Strip -->
+  <section class="role-banner" id="roleBanner">
+    <div class="container role-banner-inner">
+      <div class="role-banner-copy">
+        <span class="role-chip" id="roleBannerChip">TAHAP 1: PEMINJAM</span>
+        <h1 id="roleBannerTitle">Portal Peminjaman Alat Tulis &amp; Peralatan</h1>
+        <p id="roleBannerDesc">
+          Semak ketersediaan stok masa nyata, tambah peralatan ke dalam senarai permohonan, dan pantau status kelulusan serta tarikh pemulangan anda.
+        </p>
+      </div>
+      <div class="role-banner-actions" id="roleBannerActions"></div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="container workspace">
+    <!-- KPI Strip (Dynamically updated per role) -->
+    <section class="kpi-grid" id="kpiGrid" aria-label="Ringkasan Statistik"></section>
+
+    <!-- =========================================================
+         VIEW 1: PEMINJAM (BORROWER)
+         ========================================================= -->
+    <section class="role-view" id="viewPeminjam" data-view="peminjam">
+      <div class="subnav-tabs" role="tablist" aria-label="Menu Peminjam">
+        <button type="button" class="subtab active" data-subtab="peminjam-katalog" role="tab" aria-selected="true">
+          Katalog &amp; Mohon Pinjaman
+        </button>
+        <button type="button" class="subtab" data-subtab="peminjam-rekod" role="tab" aria-selected="false">
+          Permohonan &amp; Pinjaman Saya <span class="tab-count" id="myLoanCountBadge">0</span>
+        </button>
+      </div>
+
+      <!-- Subtab: Katalog & Troli Permohonan -->
+      <div class="subtab-panel active" id="panel-peminjam-katalog">
+        <div class="split-layout">
+          <!-- Left: Catalog -->
+          <div class="card catalog-card">
+            <div class="card-header">
+              <div>
+                <h2>Senarai Peralatan &amp; Alat Tulis Tersedia</h2>
+                <p>Baki stok dikemas kini automatik apabila diluluskan, dipinjam, atau direkod rosak.</p>
+              </div>
+            </div>
+
+            <div class="filter-bar">
+              <div class="search-box">
+                <input
+                  type="search"
+                  id="borrowerSearchInput"
+                  placeholder="Cari nama barang, kod SKU, atau lokasi rak..."
+                  aria-label="Cari peralatan"
+                />
+              </div>
+              <select id="borrowerCategoryFilter" aria-label="Tapis kategori">
+                <option value="ALL">Semua Kategori</option>
+              </select>
+              <select id="borrowerTypeFilter" aria-label="Tapis jenis barang">
+                <option value="ALL">Semua Jenis</option>
+                <option value="peralatan">Peralatan (Pinjam &amp; Pulang)</option>
+                <option value="bekalan">Bekalan Alat Tulis (Habis Guna)</option>
+              </select>
+            </div>
+
+            <div class="catalog-grid" id="borrowerCatalogGrid"></div>
+          </div>
+
+          <!-- Right: Requisition Cart & Form -->
+          <aside class="card cart-card" aria-label="Borang Permohonan Peminjaman">
+            <div class="card-header">
+              <div>
+                <h2>Borang Permohonan Pinjaman</h2>
+                <p>Pilih item dari katalog di sebelah kiri.</p>
+              </div>
+              <button type="button" class="btn-text-danger" id="clearCartBtn" hidden>Kosongkan</button>
+            </div>
+
+            <div class="cart-items" id="borrowerCartItems">
+              <div class="empty-state compact">
+                <p>Tiada barang dipilih lagi.</p>
+                <small>Klik <strong>+ Tambah</strong> pada mana-mana barang yang mempunyai stok tersedia.</small>
+              </div>
+            </div>
+
+            <form id="borrowRequestForm" class="stack-form">
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="reqStartDate">Tarikh Pinjam <span class="req">*</span></label>
+                  <input type="date" id="reqStartDate" required />
+                </div>
+                <div class="field">
+                  <label for="reqReturnDate">Tarikh Jangka Pulang <span class="req">*</span></label>
+                  <input type="date" id="reqReturnDate" required />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="reqPurpose">Tujuan / Nama Program <span class="req">*</span></label>
+                <input
+                  type="text"
+                  id="reqPurpose"
+                  placeholder="Cth: Bengkel Latihan Staf / Mesyuarat Agung"
+                  required
+                />
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="reqLocation">Lokasi Penggunaan <span class="req">*</span></label>
+                  <input
+                    type="text"
+                    id="reqLocation"
+                    placeholder="Cth: Bilik Seminar 2"
+                    required
+                  />
+                </div>
+                <div class="field">
+                  <label for="reqPhone">No. Telefon / Sambungan <span class="req">*</span></label>
+                  <input
+                    type="text"
+                    id="reqPhone"
+                    placeholder="Cth: 012-3456789 / Samb. 204"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="reqNotes">Catatan Tambahan</label>
+                <textarea
+                  id="reqNotes"
+                  rows="2"
+                  placeholder="Nyatakan keperluan khas jika ada..."
+                ></textarea>
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-block" id="submitBorrowBtn">
+                Hantar Permohonan untuk Kelulusan
+              </button>
+            </form>
+          </aside>
+        </div>
+      </div>
+
+      <!-- Subtab: Permohonan & Rekod Pinjaman Saya -->
+      <div class="subtab-panel" id="panel-peminjam-rekod" hidden>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Permohonan &amp; Sejarah Peminjaman Saya</h2>
+              <p>Jejak aliran: Dihantar &rarr; Kelulusan Pelulus &rarr; Serahan Penjaga Stor &rarr; Pemulangan.</p>
+            </div>
+            <div class="filter-inline">
+              <select id="myLoansStatusFilter" aria-label="Tapis status permohonan saya">
+                <option value="ALL">Semua Status</option>
+                <option value="MENUNGGU_KELULUSAN">Menunggu Kelulusan</option>
+                <option value="DILULUSKAN">Diluluskan (Sedia Diambil)</option>
+                <option value="DIPINJAM">Sedang Dipinjam</option>
+                <option value="DIPULANGKAN">Dipulangkan / Selesai</option>
+                <option value="DITOLAK">Ditolak</option>
+                <option value="DIBATALKAN">Dibatalkan</option>
+              </select>
+            </div>
+          </div>
+          <div id="myLoansList" class="request-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         VIEW 2: PELULUS PEMINJAMAN (APPROVER)
+         ========================================================= -->
+    <section class="role-view" id="viewPelulus" data-view="pelulus" hidden>
+      <div class="subnav-tabs" role="tablist" aria-label="Menu Pelulus">
+        <button type="button" class="subtab active" data-subtab="pelulus-menunggu" role="tab" aria-selected="true">
+          Peti Masuk Kelulusan <span class="tab-count" id="approverQueueCount">0</span>
+        </button>
+        <button type="button" class="subtab" data-subtab="pelulus-pinjaman" role="tab" aria-selected="false">
+          Pemantauan Pinjaman Aktif
+        </button>
+        <button type="button" class="subtab" data-subtab="pelulus-sejarah" role="tab" aria-selected="false">
+          Sejarah Keputusan Kelulusan
+        </button>
+      </div>
+
+      <!-- Subtab: Peti Masuk Kelulusan -->
+      <div class="subtab-panel active" id="panel-pelulus-menunggu">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Permohonan Menunggu Kelulusan</h2>
+              <p>Semak tujuan permohonan dan baki stok semasa. Kelulusan akan menempah &amp; menolak stok tersedia secara automatik.</p>
+            </div>
+            <div class="filter-inline">
+              <input type="search" id="approverSearchInput" placeholder="Cari peminjam, jabatan, atau ID..." />
+            </div>
+          </div>
+          <div id="approverQueueList" class="request-list"></div>
+        </div>
+      </div>
+
+      <!-- Subtab: Pemantauan Pinjaman Aktif -->
+      <div class="subtab-panel" id="panel-pelulus-pinjaman" hidden>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Pemantauan Peralatan Sedang Dipinjam &amp; Sedia Diambil</h2>
+              <p>Paparan pemantauan untuk pelulus (pengubahsuaian stok fizikal dikawal oleh Penjaga Stor).</p>
+            </div>
+          </div>
+          <div id="approverActiveMonitorList" class="request-list"></div>
+        </div>
+      </div>
+
+      <!-- Subtab: Sejarah Keputusan -->
+      <div class="subtab-panel" id="panel-pelulus-sejarah" hidden>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Sejarah Keputusan Pelulus</h2>
+              <p>Rekod semua permohonan yang telah diluluskan atau ditolak beserta ulasan.</p>
+            </div>
+          </div>
+          <div id="approverHistoryList" class="request-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         VIEW 3: PENJAGA STOR (STOREKEEPER)
+         ========================================================= -->
+    <section class="role-view" id="viewPenjaga" data-view="penjaga" hidden>
+      <div class="subnav-tabs" role="tablist" aria-label="Menu Penjaga Stor">
+        <button type="button" class="subtab active" data-subtab="stor-inventori" role="tab" aria-selected="true">
+          Inventori &amp; Tambah Barang
+        </button>
+        <button type="button" class="subtab" data-subtab="stor-serahan" role="tab" aria-selected="false">
+          Kaunter Serahan &amp; Pemulangan <span class="tab-count" id="storeCounterCount">0</span>
+        </button>
+        <button type="button" class="subtab" data-subtab="stor-rosak" role="tab" aria-selected="false">
+          Rekod Barang Rosak &amp; Hilang <span class="tab-count tab-count-danger" id="storeDamagedCount">0</span>
+        </button>
+        <button type="button" class="subtab" data-subtab="stor-log" role="tab" aria-selected="false">
+          Log Pergerakan Stok
+        </button>
+      </div>
+
+      <!-- Subtab: Inventori & Tambah Barang -->
+      <div class="subtab-panel active" id="panel-stor-inventori">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Pengurusan Inventori Stor Alat Tulis</h2>
+              <p>Tambah barang baharu, tambah stok, atau lapor kerosakan. Stok tersedia auto ditolak apabila dipinjam atau rosak.</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" class="btn btn-outline" id="exportInventoryBtn">Eksport CSV</button>
+              <button type="button" class="btn btn-primary" id="openAddItemModalBtn">+ Tambah Barang Baharu</button>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <div class="search-box">
+              <input type="search" id="storeSearchInput" placeholder="Cari kod SKU, nama barang, lokasi..." />
+            </div>
+            <select id="storeCategoryFilter" aria-label="Tapis kategori stor">
+              <option value="ALL">Semua Kategori</option>
+            </select>
+            <select id="storeStockAlertFilter" aria-label="Tapis tahap stok">
+              <option value="ALL">Semua Status Stok</option>
+              <option value="LOW">Stok Rendah / Kehabisan</option>
+              <option value="DAMAGED">Mempunyai Unit Rosak</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table" id="storeInventoryTable">
+              <thead>
+                <tr>
+                  <th>Kod / Barang</th>
+                  <th>Kategori &amp; Jenis</th>
+                  <th class="num">Tersedia</th>
+                  <th class="num">Ditempah</th>
+                  <th class="num">Dipinjam</th>
+                  <th class="num">Rosak</th>
+                  <th class="num">Diguna / Lupus</th>
+                  <th>Status</th>
+                  <th class="actions-col">Tindakan Stor</th>
+                </tr>
+              </thead>
+              <tbody id="storeInventoryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtab: Kaunter Serahan & Pemulangan -->
+      <div class="subtab-panel" id="panel-stor-serahan" hidden>
+        <div class="two-col-stack">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Sedia Diserahkan (Telah Diluluskan Pelulus)</h2>
+                <p>Sahkan penyerahan fizikal kepada peminjam. Stok bekalan habis guna terus selesai diagih; peralatan masuk ke status Dipinjam.</p>
+              </div>
+            </div>
+            <div id="storeReadyPickupList" class="request-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Sedang Dipinjam (Menunggu Pemulangan)</h2>
+                <p>Periksa keadaan barang semasa dipulangkan. Barang baik dikembalikan ke stok; barang rosak/hilang kekal ditolak.</p>
+              </div>
+            </div>
+            <div id="storeBorrowedList" class="request-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtab: Rekod Barang Rosak & Hilang -->
+      <div class="subtab-panel" id="panel-stor-rosak" hidden>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Pengurusan Barang Rosak &amp; Kehilangan</h2>
+              <p>Semua unit rosak telah ditolak secara automatik daripada stok tersedia. Penjaga stor boleh membaiki atau melupuskan unit.</p>
+            </div>
+            <button type="button" class="btn btn-danger-outline" id="openQuickDamageModalBtn">
+              + Lapor Barang Rosak di Stor
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Tarikh / ID</th>
+                  <th>Barang</th>
+                  <th class="num">Kuantiti</th>
+                  <th>Punca / Sumber</th>
+                  <th>Catatan &amp; Pihak Terlibat</th>
+                  <th>Status</th>
+                  <th class="actions-col">Tindakan</th>
+                </tr>
+              </thead>
+              <tbody id="storeDamageTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtab: Log Pergerakan Stok -->
+      <div class="subtab-panel" id="panel-stor-log" hidden>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Log Audit &amp; Pergerakan Stok</h2>
+              <p>Jejak setiap penambahan barang, peminjaman, pemulangan, dan penolakan akibat kerosakan.</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" class="btn btn-outline" id="exportLedgerBtn">Eksport Log CSV</button>
+              <button type="button" class="btn btn-danger-outline" id="resetDemoDataBtn">Set Semula Data Demo</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Masa</th>
+                  <th>Jenis Transaksi</th>
+                  <th>Barang</th>
+                  <th class="num">Perubahan Tersedia</th>
+                  <th class="num">Baki Tersedia</th>
+                  <th>Pelaku &amp; Peranan</th>
+                  <th>Keterangan</th>
+                </tr>
+              </thead>
+              <tbody id="storeLedgerBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       MODALS
+       ========================================================= -->
+
+  <!-- Modal: Add / Edit Item -->
+  <div class="modal-backdrop" id="itemModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle">
+      <div class="modal-header">
+        <h3 id="itemModalTitle">Tambah Barang Baharu</h3>
+        <button type="button" class="modal-close" data-close-modal="itemModal" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="itemForm" class="stack-form">
+        <input type="hidden" id="itemFormId" />
+        <div class="form-row-2">
+          <div class="field">
+            <label for="itemSku">Kod Barang / SKU <span class="req">*</span></label>
+            <input type="text" id="itemSku" placeholder="Cth: AT-012" required />
+          </div>
+          <div class="field">
+            <label for="itemCategory">Kategori <span class="req">*</span></label>
+            <select id="itemCategory" required>
+              <option value="Alat Tulis">Alat Tulis</option>
+              <option value="Kertas & Fail">Kertas &amp; Fail</option>
+              <option value="Peralatan Pejabat">Peralatan Pejabat</option>
+              <option value="Peralatan ICT & AV">Peralatan ICT &amp; AV</option>
+              <option value="Lain-lain">Lain-lain</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="itemName">Nama Barang / Peralatan <span class="req">*</span></label>
+          <input type="text" id="itemName" placeholder="Cth: Projektor LCD Epson EB-X51" required />
+        </div>
+
+        <div class="form-row-2">
+          <div class="field">
+            <label for="itemType">Jenis Penggunaan <span class="req">*</span></label>
+            <select id="itemType" required>
+              <option value="peralatan">Peralatan (Pinjam &amp; Wajib Pulang)</option>
+              <option value="bekalan">Bekalan Alat Tulis (Habis Guna)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="itemUnit">Unit Ukuran <span class="req">*</span></label>
+            <input type="text" id="itemUnit" placeholder="Unit / Kotak / Rim / Set / Batang" required />
+          </div>
+        </div>
+
+        <div class="form-row-3">
+          <div class="field" id="initialStockField">
+            <label for="itemInitialStock">Stok Awal Tersedia <span class="req">*</span></label>
+            <input type="number" id="itemInitialStock" min="0" value="10" required />
+          </div>
+          <div class="field">
+            <label for="itemMinStock">Paras Stok Minimum <span class="req">*</span></label>
+            <input type="number" id="itemMinStock" min="0" value="3" required />
+          </div>
+          <div class="field">
+            <label for="itemLocation">Lokasi Rak / Kabinet <span class="req">*</span></label>
+            <input type="text" id="itemLocation" placeholder="Cth: Rak B-02" required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="itemNotes">Spesifikasi / Catatan</label>
+          <textarea id="itemNotes" rows="2" placeholder="Maklumat tambahan jenama, model, atau syarat pinjaman..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="itemModal">Batal</button>
+          <button type="submit" class="btn btn-primary" id="itemFormSubmitBtn">Simpan Barang</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Restock Item -->
+  <div class="modal-backdrop" id="restockModal" hidden>
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="restockModalTitle">
+      <div class="modal-header">
+        <h3 id="restockModalTitle">Tambah Stok Barang</h3>
+        <button type="button" class="modal-close" data-close-modal="restockModal" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="restockForm" class="stack-form">
+        <input type="hidden" id="restockItemId" />
+        <p class="modal-item-summary" id="restockItemSummary"></p>
+        <div class="field">
+          <label for="restockQty">Kuantiti Tambahan <span class="req">*</span></label>
+          <input type="number" id="restockQty" min="1" value="5" required />
+        </div>
+        <div class="field">
+          <label for="restockNotes">Rujukan / Catatan Pembekal</label>
+          <input type="text" id="restockNotes" placeholder="Cth: Pesanan LO-2026-88" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="restockModal">Batal</button>
+          <button type="submit" class="btn btn-primary">Tambah ke Stok</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Report Damage (Direct Store Deduction) -->
+  <div class="modal-backdrop" id="damageModal" hidden>
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="damageModalTitle">
+      <div class="modal-header">
+        <h3 id="damageModalTitle">Lapor Barang Rosak (Auto Tolak Stok)</h3>
+        <button type="button" class="modal-close" data-close-modal="damageModal" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="damageForm" class="stack-form">
+        <div class="field">
+          <label for="damageItemSelect">Pilih Barang <span class="req">*</span></label>
+          <select id="damageItemSelect" required></select>
+        </div>
+        <div class="field">
+          <label for="damageQty">Kuantiti Rosak <span class="req">*</span></label>
+          <input type="number" id="damageQty" min="1" value="1" required />
+          <small class="field-hint" id="damageAvailableHint"></small>
+        </div>
+        <div class="field">
+          <label for="damageReason">Sebab / Keadaan Kerosakan <span class="req">*</span></label>
+          <textarea id="damageReason" rows="2" placeholder="Cth: Komponen patah / tidak berfungsi semasa semakan" required></textarea>
+        </div>
+        <div class="alert-box alert-warning">
+          Kuantiti yang dilaporkan rosak akan <strong>ditolak secara automatik</strong> daripada stok tersedia stor.
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="damageModal">Batal</button>
+          <button type="submit" class="btn btn-danger">Sahkan &amp; Tolak Stok</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Return Inspection (Check-in by Storekeeper) -->
+  <div class="modal-backdrop" id="returnModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="returnModalTitle">
+      <div class="modal-header">
+        <h3 id="returnModalTitle">Pemeriksaan Pemulangan Peralatan</h3>
+        <button type="button" class="modal-close" data-close-modal="returnModal" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="returnForm" class="stack-form">
+        <input type="hidden" id="returnLoanId" />
+        <div class="modal-item-summary" id="returnLoanSummary"></div>
+        <div id="returnItemsContainer" class="return-items-list"></div>
+        <div class="field">
+          <label for="returnGeneralNote">Catatan Pemeriksaan Penjaga Stor</label>
+          <textarea id="returnGeneralNote" rows="2" placeholder="Rekod keadaan keseluruhan pemulangan..."></textarea>
+        </div>
+        <div class="alert-box alert-info">
+          Unit <strong>Baik</strong> dipulangkan ke stok tersedia. Unit <strong>Rosak</strong> atau <strong>Hilang</strong> kekal ditolak dan direkod dalam log kerosakan.
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="returnModal">Batal</button>
+          <button type="submit" class="btn btn-primary">Sahkan Pemulangan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Approver Review -->
+  <div class="modal-backdrop" id="approveModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="approveModalTitle">
+      <div class="modal-header">
+        <h3 id="approveModalTitle">Semakan &amp; Keputusan Pelulus</h3>
+        <button type="button" class="modal-close" data-close-modal="approveModal" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="approveForm" class="stack-form">
+        <input type="hidden" id="approveLoanId" />
+        <div class="modal-item-summary" id="approveLoanSummary"></div>
+        <div id="approveItemsContainer" class="return-items-list"></div>
+        <div class="field">
+          <label for="approveRemark">Ulasan / Sebab Keputusan <span class="req">*</span></label>
+          <textarea
+            id="approveRemark"
+            rows="2"
+            placeholder="Cth: Diluluskan untuk kegunaan rasmi bengkel / Ditolak kerana stok kritikal"
+            required
+          ></textarea>
+        </div>
+        <div class="modal-footer modal-footer-split">
+          <button type="button" class="btn btn-danger-outline" id="rejectLoanSubmitBtn">Tolak Permohonan</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-outline" data-close-modal="approveModal">Batal</button>
+            <button type="submit" class="btn btn-primary">Luluskan &amp; Tempah Stok</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Switch User Profile -->
+  <div class="modal-backdrop" id="profileModal" hidden>
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+      <div class="modal-header">
+        <h3 id="profileModalTitle">Pilih Profil Pengguna</h3>
+        <button type="button" class="modal-close" data-close-modal="profileModal" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="stack-form">
+        <p class="muted-text">Tukar antara akaun demo atau tambah peminjam baharu untuk menguji pemisahan view setiap tahap.</p>
+        <div id="profileList" class="profile-list"></div>
+        <hr class="divider" />
+        <form id="addBorrowerProfileForm" class="stack-form">
+          <strong>Tambah Akaun Peminjam Baharu</strong>
+          <div class="field">
+            <label for="newProfileName">Nama Penuh</label>
+            <input type="text" id="newProfileName" placeholder="Cth: Mohd Hakim" required />
+          </div>
+          <div class="field">
+            <label for="newProfileDept">Jabatan / Unit</label>
+            <input type="text" id="newProfileDept" placeholder="Cth: Unit Kewangan" required />
+          </div>
+          <button type="submit" class="btn btn-outline btn-block">+ Daftar &amp; Guna Profil Peminjam</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Loan Slip / Details -->
+  <div class="modal-backdrop" id="slipModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="slipModalTitle">
+      <div class="modal-header">
+        <h3 id="slipModalTitle">Butiran &amp; Slip Peminjaman</h3>
+        <button type="button" class="modal-close" data-close-modal="slipModal" aria-label="Tutup">&times;</button>
+      </div>
+      <div id="slipModalContent" class="slip-content"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="slipModal">Tutup</button>
+        <button type="button" class="btn btn-primary" id="printSlipBtn">Cetak Slip</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
